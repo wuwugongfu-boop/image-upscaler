@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大亞圖片放大神器 · AI 圖片放大</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Zen+Dots&family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg: #0a0e17;
+    --bg-soft: #121826;
+    --panel: #161d2e;
+    --line: #243049;
+    --ink: #e8edf7;
+    --ink-dim: #8794ad;
+    --accent: #00e5c7;
+    --accent-2: #ff5d73;
+    --glow: rgba(0, 229, 199, 0.35);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(0,229,199,0.10), transparent 40%),
+      radial-gradient(circle at 85% 80%, rgba(255,93,115,0.10), transparent 40%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* grain */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1;
+    mix-blend-mode: overlay;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  header { margin-bottom: 40px; }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .brand h1 {
+    font-family: 'Zen Dots', sans-serif;
+    font-size: clamp(28px, 5vw, 46px);
+    letter-spacing: 1px;
+    background: linear-gradient(120deg, var(--accent), #6df0ff 60%, var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1.1;
+  }
+  .brand .badge {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--bg);
+    background: var(--accent);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 700;
+    transform: translateY(-4px);
+  }
+  .tagline {
+    margin-top: 14px;
+    color: var(--ink-dim);
+    font-weight: 300;
+    font-size: 15px;
+    max-width: 560px;
+    line-height: 1.7;
+  }
+  .tagline b { color: var(--accent); font-weight: 500; }
+
+  /* dropzone */
+  .drop {
+    margin-top: 36px;
+    border: 1.5px dashed var(--line);
+    border-radius: 18px;
+    background: linear-gradient(160deg, var(--panel), var(--bg-soft));
+    padding: 56px 28px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .25s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .drop:hover, .drop.over {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 20px 60px -20px var(--glow);
+    transform: translateY(-2px);
+  }
+  .drop .ico {
+    font-size: 40px;
+    margin-bottom: 14px;
+    filter: drop-shadow(0 4px 14px var(--glow));
+  }
+  .drop h2 { font-size: 19px; font-weight: 500; margin-bottom: 6px; }
+  .drop p { color: var(--ink-dim); font-size: 13.5px; font-weight: 300; }
+
+  /* controls */
+  .controls {
+    margin-top: 28px;
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .seg {
+    display: flex;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .seg button {
+    background: transparent;
+    border: none;
+    color: var(--ink-dim);
+    padding: 9px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all .2s;
+  }
+  .seg button.active {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .seg-label { font-size: 13px; color: var(--ink-dim); margin-right: 4px; }
+
+  .btn-go {
+    margin-left: auto;
+    background: linear-gradient(120deg, var(--accent), #14b8a6);
+    color: var(--bg);
+    border: none;
+    padding: 13px 28px;
+    border-radius: 12px;
+    font-family: 'Zen Dots', sans-serif;
+    font-size: 14px;
+    letter-spacing: .5px;
+    cursor: pointer;
+    transition: all .2s;
+    box-shadow: 0 10px 30px -10px var(--glow);
+  }
+  .btn-go:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 16px 40px -10px var(--glow); }
+  .btn-go:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* status */
+  .status {
+    margin-top: 22px;
+    display: none;
+    align-items: center;
+    gap: 14px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+  .status.show { display: flex; }
+  .spinner {
+    width: 22px; height: 22px;
+    border: 3px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .status .txt { font-size: 14px; }
+  .status .txt small { display: block; color: var(--ink-dim); font-size: 12px; font-weight: 300; margin-top: 2px; }
+
+  /* result */
+  .result { margin-top: 36px; display: none; }
+  .result.show { display: block; }
+  .result-head {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 12px; margin-bottom: 18px;
+  }
+  .result-head h3 { font-family: 'Zen Dots', sans-serif; font-size: 18px; }
+  .dl {
+    background: var(--accent-2);
+    color: #fff;
+    border: none;
+    padding: 11px 22px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    transition: all .2s;
+  }
+  .dl:hover { transform: translateY(-2px); box-shadow: 0 12px 30px -10px rgba(255,93,115,.5); }
+
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 680px) { .compare { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .card .label {
+    font-size: 12px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--ink-dim); margin-bottom: 10px; display: flex; justify-content: space-between;
+  }
+  .card .label b { color: var(--accent); }
+  .card img {
+    width: 100%; border-radius: 8px; display: block;
+    background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Crect width='10' height='10' fill='%23222'/%3E%3Crect x='10' y='10' width='10' height='10' fill='%23222'/%3E%3C/svg%3E");
+  }
+
+  footer {
+    margin-top: 60px; text-align: center;
+    color: var(--ink-dim); font-size: 12.5px; font-weight: 300; line-height: 1.8;
+  }
+  footer b { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>大亞圖片放大神器</h1>
+      <span class="badge">AI UPSCALE</span>
+    </div>
+    <p class="tagline">
+      用瀏覽器內建的 AI 模型把圖片放大,<b>智慧補充細節</b>而非單純拉伸,
+      讓放大後依然銳利清晰。所有運算<b>完全在你的電腦上進行</b>,圖片不會上傳到任何伺服器。
+    </p>
+  </header>
+
+  <div class="drop" id="drop">
+    <div class="ico">🖼️</div>
+    <h2>拖曳圖片到這裡,或點擊選擇檔案</h2>
+    <p>支援 JPG / PNG / WebP · 建議原圖不要太大(2000px 以內較快)</p>
+    <input type="file" id="file" accept="image/*" hidden>
+  </div>
+
+  <div class="controls" id="controls" style="display:none;">
+    <span class="seg-label">放大倍率</span>
+    <div class="seg" id="scaleSeg">
+      <button data-scale="2">2×</button>
+      <button data-scale="3" class="active">3×</button>
+      <button data-scale="4">4×</button>
+    </div>
+    <button class="btn-go" id="go">開始放大 ✦</button>
+  </div>
+
+  <div class="status" id="status">
+    <div class="spinner"></div>
+    <div class="txt"><span id="statusMain">正在載入 AI 模型…</span><small id="statusSub">首次使用需下載模型,請稍候</small></div>
+  </div>
+
+  <div class="result" id="result">
+    <div class="result-head">
+      <h3>完成!</h3>
+      <button class="dl" id="dl">⬇ 下載放大後的圖片</button>
+    </div>
+    <div class="compare">
+      <div class="card">
+        <div class="label"><span>原始圖片</span><span id="origSize"></span></div>
+        <img id="origImg" alt="原始">
+      </div>
+      <div class="card">
+        <div class="label"><span>AI 放大後</span><b id="newSize"></b></div>
+        <img id="newImg" alt="放大後">
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    由 <b>TensorFlow.js</b> + <b>UpscalerJS</b> 驅動 · 100% 本機運算 · 隱私安全<br>
+    提示:放大運算需要一點時間,圖片越大、倍率越高越慢,請耐心等候。
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@upscalerjs/esrgan-thick@latest/dist/umd/2x.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@upscalerjs/esrgan-thick@latest/dist/umd/3x.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@upscalerjs/esrgan-thick@latest/dist/umd/4x.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/upscaler@latest/dist/browser/umd/upscaler.min.js"></script>
+<script>
+  const drop = document.getElementById('drop');
+  const fileInput = document.getElementById('file');
+  const controls = document.getElementById('controls');
+  const scaleSeg = document.getElementById('scaleSeg');
+  const goBtn = document.getElementById('go');
+  const statusBox = document.getElementById('status');
+  const statusMain = document.getElementById('statusMain');
+  const statusSub = document.getElementById('statusSub');
+  const result = document.getElementById('result');
+  const origImg = document.getElementById('origImg');
+  const newImg = document.getElementById('newImg');
+  const origSize = document.getElementById('origSize');
+  const newSize = document.getElementById('newSize');
+  const dlBtn = document.getElementById('dl');
+
+  let selectedFile = null;
+  let scale = 3;
+  let resultDataUrl = null;
+
+  // 倍率切換
+  scaleSeg.addEventListener('click', e => {
+    if (e.target.tagName !== 'BUTTON') return;
+    [...scaleSeg.children].forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    scale = parseInt(e.target.dataset.scale);
+  });
+
+  // 點擊與拖曳
+  drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('over');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+  function handleFile(file) {
+    if (!file.type.startsWith('image/')) { alert('請選擇圖片檔案'); return; }
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      origImg.src = ev.target.result;
+      origImg.onload = () => {
+        origSize.textContent = origImg.naturalWidth + ' × ' + origImg.naturalHeight + ' px';
+      };
+      controls.style.display = 'flex';
+      result.classList.remove('show');
+      drop.querySelector('h2').textContent = '已選擇:' + file.name;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // 用 2x / 4x 模型組合出 2/3/4 倍效果
+  async function upscaleImage() {
+    goBtn.disabled = true;
+    statusBox.classList.add('show');
+    result.classList.remove('show');
+
+    try {
+      statusMain.textContent = '正在載入 AI 模型…';
+      statusSub.textContent = '首次使用需下載模型檔(約數 MB),請稍候';
+
+      // esrgan-thick 單檔載入後,模型掛成明確的全域變數:
+      // ESRGANThick2x / ESRGANThick3x / ESRGANThick4x
+      function pickModel(s) {
+        if (window['ESRGANThick' + s + 'x']) return window['ESRGANThick' + s + 'x'];
+        // 退而求其次用 2 倍
+        if (window.ESRGANThick2x) return window.ESRGANThick2x;
+        return null;
+      }
+
+      const modelDef = pickModel(scale);
+
+      if (!modelDef) {
+        throw new Error('找不到 AI 模型,請確認用 http://localhost 開啟並重新整理');
+      }
+
+      // === 加速設定:確保使用 GPU(WebGL)後端並開啟效能旗標 ===
+      statusSub.textContent = '正在啟用 GPU 加速…';
+      try {
+        await tf.setBackend('webgl');
+        await tf.ready();
+        // 效能旗標:放寬精度檢查、開啟相關優化,換取速度
+        tf.env().set('WEBGL_FORCE_F16_TEXTURES', true);     // 半精度,較快
+        tf.env().set('WEBGL_PACK', true);                   // 運算打包
+        tf.env().set('WEBGL_CHECK_NUMERICAL_PROBLEMS', false);
+        tf.env().set('WEBGL_DELETE_TEXTURE_THRESHOLD', 0);  // 積極釋放記憶體
+      } catch (e) {
+        console.warn('GPU 後端設定略過:', e);
+      }
+      console.log('運算後端:', tf.getBackend());
+
+      const upscaler = new Upscaler({ model: modelDef });
+
+      statusMain.textContent = 'AI 正在放大圖片…';
+      statusSub.textContent = '正在智慧補充細節(GPU 加速中)';
+
+      // 取得模型實際倍率(若選到的不是目標倍率,事後校正)
+      const modelFactor = (window['ESRGANThick' + scale + 'x']) ? scale : 2;
+
+      // 動態 patchSize:依原圖大小決定分塊大小。
+      // 塊越大、塊數越少 → 整體越快;但放大後單塊不能超過 WebGL 上限(16384)。
+      // 算式:單塊放大後 = patch * modelFactor,要遠小於 16384。
+      const w = origImg.naturalWidth, h = origImg.naturalHeight;
+      const longSide = Math.max(w, h);
+      let patch;
+      if (longSide <= 512) {
+        patch = longSide;          // 小圖:不分塊,一次處理最快
+      } else if (longSide <= 1500) {
+        patch = 256;               // 中圖
+      } else {
+        patch = 128;               // 大圖:較小塊,穩定不爆記憶體
+      }
+      // 確保放大後不超限
+      while (patch * modelFactor > 4096 && patch > 32) patch = Math.floor(patch / 2);
+
+      let output = await upscaler.upscale(origImg, {
+        patchSize: patch,
+        padding: 4,
+        progress: (rate) => {
+          statusSub.textContent = '處理進度:' + Math.round(rate * 100) + '%(GPU 加速中)';
+        }
+      });
+
+      if (modelFactor !== scale) {
+        output = await rescale(output, origImg.naturalWidth * scale, origImg.naturalHeight * scale);
+      }
+
+      resultDataUrl = output;
+      newImg.src = output;
+      newImg.onload = () => {
+        newSize.textContent = newImg.naturalWidth + ' × ' + newImg.naturalHeight + ' px';
+      };
+
+      statusBox.classList.remove('show');
+      result.classList.add('show');
+      result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      console.error(err);
+      statusMain.textContent = '發生錯誤';
+      statusSub.textContent = err.message;
+    } finally {
+      goBtn.disabled = false;
+    }
+  }
+
+  // 高品質縮放到指定尺寸
+  function rescale(dataUrl, w, h) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL('image/png'));
+      };
+      img.src = dataUrl;
+    });
+  }
+
+  goBtn.addEventListener('click', upscaleImage);
+
+  // 頁面載入後做診斷
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      console.log('=== 診斷資訊 ===');
+      console.log('Upscaler 是否載入:', typeof Upscaler !== 'undefined');
+      console.log('tf 是否載入:', typeof tf !== 'undefined');
+      console.log('ESRGANThick2x:', typeof window.ESRGANThick2x !== 'undefined');
+      console.log('ESRGANThick3x:', typeof window.ESRGANThick3x !== 'undefined');
+      console.log('ESRGANThick4x:', typeof window.ESRGANThick4x !== 'undefined');
+    }, 3000);
+  });
+
+  dlBtn.addEventListener('click', () => {
+    if (!resultDataUrl) return;
+    const a = document.createElement('a');
+    const name = (selectedFile.name.replace(/\.[^.]+$/, '')) + '_upscaled_' + scale + 'x.png';
+    a.href = resultDataUrl;
+    a.download = name;
+    a.click();
+  });
+</script>
+</body>
+</html>
